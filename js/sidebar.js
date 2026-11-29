@@ -19,6 +19,8 @@ window.SIDEBAR_GROUPS = [
   },
 ];
 window.SIDEBAR_EXTERNAL = [{ href: "https://frienda.vercel.app/", label: "Wiki", icon: "book-open" }];
+window.SIDEBAR_EXTERNAL2 = [{ href: "https://frienda.lodeway.app/", label: "Map", icon: "map-pinned" }];
+window.SIDEBAR_EXTERNAL3 = [{ href: "https://google.fr", label: "Soon", icon: "hourglass" }]; //signpost-big hourglass
 
 window.PAGE_TITLES = {};
 window.SIDEBAR_GROUPS.forEach((g) => g.items.forEach((i) => (window.PAGE_TITLES[i.hash] = i.label)));
@@ -43,6 +45,22 @@ function renderSidebar() {
   nav.appendChild(window.el("div", { class: "nav-sep" }));
   const ext = window.el("div", { class: "space-y-0.5" });
   window.SIDEBAR_EXTERNAL.forEach((p) => {
+    ext.appendChild(
+      window.el("a", {
+        href: p.href, target: "_blank", rel: "noopener noreferrer", class: "nav-item", title: p.label,
+        html: `<span class="nav-ic">${window.icon(p.icon, 17)}</span><span class="sb-label">${p.label}</span><span class="nav-ext sb-label">${window.icon("external-link", 13)}</span>`,
+      })
+    );
+  });
+  window.SIDEBAR_EXTERNAL2.forEach((p) => {
+    ext.appendChild(
+      window.el("a", {
+        href: p.href, target: "_blank", rel: "noopener noreferrer", class: "nav-item", title: p.label,
+        html: `<span class="nav-ic">${window.icon(p.icon, 17)}</span><span class="sb-label">${p.label}</span><span class="nav-ext sb-label">${window.icon("external-link", 13)}</span>`,
+      })
+    );
+  });
+  window.SIDEBAR_EXTERNAL3.forEach((p) => {
     ext.appendChild(
       window.el("a", {
         href: p.href, target: "_blank", rel: "noopener noreferrer", class: "nav-item", title: p.label,
