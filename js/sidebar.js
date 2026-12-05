@@ -20,7 +20,7 @@ window.SIDEBAR_GROUPS = [
 ];
 window.SIDEBAR_EXTERNAL = [{ href: "https://frienda.vercel.app/", label: "Wiki", icon: "book-open" }];
 window.SIDEBAR_EXTERNAL2 = [{ href: "https://frienda.lodeway.app/", label: "Map", icon: "map-pinned" }];
-window.SIDEBAR_EXTERNAL3 = [{ href: "https://google.fr", label: "Guide Friendais", icon: "signpost-big" }]; //signpost-big hourglass
+window.SIDEBAR_EXTERNAL3 = [{ href: "https://guide-friendais.vercel.app/", label: "Guide Friendais", icon: "signpost-big" }]; //signpost-big hourglass
 
 window.PAGE_TITLES = {};
 window.SIDEBAR_GROUPS.forEach((g) => g.items.forEach((i) => (window.PAGE_TITLES[i.hash] = i.label)));
