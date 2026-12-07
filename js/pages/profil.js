@@ -12,9 +12,16 @@ window.PageProfil = (() => {
     { key: "year", label: "Année" },
     { key: "all", label: "Tout" },
   ];
+  let chartMode = "cumul"; // "cumul" | "day" | "week" | "month"
+  const CHART_MODES = [
+    { key: "cumul", label: "Cumul" },
+    { key: "day", label: "Par jour" },
+    { key: "week", label: "Par semaine" },
+    { key: "month", label: "Par mois" },
+  ];
   let chartInstance = null;
   let radarInstance = null;
-  let radarMode = "avg"; // "avg" | "record"
+  let radarMode = "avg"; // "avg" | "median" | "record"
   let skinViewer3D = null;
   let cardSelectedKeys = [];
   const RADAR_KEYS = ["playtime_seconds", "player_kills", "mob_kills", "blocks_broken", "distance_meters", "jumps"];
@@ -253,47 +260,56 @@ window.PageProfil = (() => {
     return window.ui.segmented(CHART_PERIODS, chartPeriod, "period", "chart-period-nav");
   }
 
-  function computeRadarData(uuid, allStats, mode) {
-    const player = allStats.find((p) => p.uuid === uuid);
-    const chartLabels = [];
-    const chartPlayerData = [];
-    const chartCompareData = [];
-    const rows = [];
+  function medianOf(values) {
+  if (!values.length) return 0;
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+}
 
-    window.filterVisibleKeys(RADAR_KEYS, "profil").forEach((key) => {
-      const cat = window.statByKey(key);
-      const values = allStats.map((p) => p[key] ?? 0);
-      const max = Math.max(1, ...values);
-      const avg = values.reduce((a, b) => a + b, 0) / (values.length || 1);
-      const playerValue = player ? player[key] ?? 0 : 0;
-      const compareValue = mode === "record" ? max : avg;
+function computeRadarData(uuid, allStats, mode) {
+  const player = allStats.find((p) => p.uuid === uuid);
+  const chartLabels = [];
+  const chartPlayerData = [];
+  const chartCompareData = [];
+  const rows = [];
 
-      chartLabels.push(cat.short);
-      chartPlayerData.push(Math.round((playerValue / max) * 100));
-      chartCompareData.push(Math.round((compareValue / max) * 100));
+  window.filterVisibleKeys(RADAR_KEYS, "profil").forEach((key) => {
+    const cat = window.statByKey(key);
+    const values = allStats.map((p) => p[key] ?? 0);
+    const max = Math.max(1, ...values);
+    const avg = values.reduce((a, b) => a + b, 0) / (values.length || 1);
+    const median = medianOf(values);
+    const playerValue = player ? player[key] ?? 0 : 0;
+    const compareValue = mode === "record" ? max : mode === "median" ? median : avg;
 
-      let deltaText, deltaClass;
-      if (mode === "record") {
-        const pct = max > 0 ? Math.round((playerValue / max) * 100) : 0;
-        if (max > 0 && playerValue >= max) {
-          deltaText = "Record";
-          deltaClass = "badge-solid";
-        } else {
-          deltaText = `${pct}% du record`;
-          deltaClass = "";
-        }
+    chartLabels.push(cat.short);
+    chartPlayerData.push(Math.round((playerValue / max) * 100));
+    chartCompareData.push(Math.round((compareValue / max) * 100));
+
+    let deltaText, deltaClass;
+    if (mode === "record") {
+      const pct = max > 0 ? Math.round((playerValue / max) * 100) : 0;
+      if (max > 0 && playerValue >= max) {
+        deltaText = "Record";
+        deltaClass = "badge-solid";
       } else {
-        const diffPct = avg > 0 ? Math.round(((playerValue - avg) / avg) * 100) : playerValue > 0 ? 100 : 0;
-        const sign = diffPct >= 0 ? "+" : "";
-        deltaText = `${sign}${diffPct}% vs moy.`;
-        deltaClass = diffPct >= 0 ? "badge-green" : "badge-red";
+        deltaText = `${pct}% du record`;
+        deltaClass = "";
       }
+    } else {
+      const ref = mode === "median" ? median : avg;
+      const diffPct = ref > 0 ? Math.round(((playerValue - ref) / ref) * 100) : playerValue > 0 ? 100 : 0;
+      const sign = diffPct >= 0 ? "+" : "";
+      deltaText = `${sign}${diffPct}% vs ${mode === "median" ? "méd." : "moy."}`;
+      deltaClass = diffPct >= 0 ? "badge-green" : "badge-red";
+    }
 
-      rows.push({ cat, playerValue, compareValue, deltaText, deltaClass });
-    });
+    rows.push({ cat, playerValue, compareValue, deltaText, deltaClass });
+  });
 
-    return { chartLabels, chartPlayerData, chartCompareData, rows };
-  }
+  return { chartLabels, chartPlayerData, chartCompareData, rows };
+}
 
   // ---------- Rendu ----------
   function searchBarHTML() {
@@ -321,7 +337,7 @@ window.PageProfil = (() => {
   }
 
   function radarBreakdownHTML(rows, mode) {
-    const refLabel = mode === "record" ? "Record" : "Moyenne";
+    const refLabel = mode === "record" ? "Record" : mode === "median" ? "Médiane" : "Moyenne";
     return rows
       .map(
         ({ cat, playerValue, compareValue, deltaText, deltaClass }) => `
@@ -532,7 +548,10 @@ window.PageProfil = (() => {
           title: "Évolution",
           desc: "Historique de la statistique choisie.",
           cls: "lg:col-span-2",
-          action: periodChipsHTML(),
+          action: `<div class="flex flex-wrap items-center gap-2">
+            ${window.ui.segmented(CHART_MODES, chartMode, "cmode", "chart-mode-nav")}
+            ${periodChipsHTML()}
+          </div>`,
           body: `
             <div class="flex flex-wrap gap-1.5 mb-5" id="chart-cat-nav">
               ${evolutionCategories().map(
@@ -548,7 +567,7 @@ window.PageProfil = (() => {
         ${window.ui.panel({
           title: "Profil vs serveur",
           desc: "Six statistiques clés. 100 % = record du serveur.",
-          action: window.ui.segmented([{ key: "avg", label: "Moyenne" }, { key: "record", label: "Record" }], radarMode, "mode", "radar-mode-nav"),
+          action: window.ui.segmented([{ key: "avg", label: "Moyenne" }, { key: "median", label: "Médiane" }, { key: "record", label: "Record" }], radarMode, "mode", "radar-mode-nav"),
           body: `<div style="height:300px"><canvas id="profil-radar"></canvas></div>`,
         })}
       </div>
@@ -624,80 +643,170 @@ window.PageProfil = (() => {
       })
       .join("");
   }
+  // Début de la tranche (jour / semaine du lundi / mois), en heure locale
+  function bucketStart(date, mode) {
+    const d = new Date(date);
+    d.setHours(0, 0, 0, 0);
+    if (mode === "week") d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+    else if (mode === "month") d.setDate(1);
+    return d;
+  }
+
+  // history doit être en ordre chronologique. Les stats sont cumulatives :
+  // gain = dernier relevé de la tranche - dernier relevé de la tranche précédente.
+  function computeGains(history, key, mode) {
+    const buckets = new Map();
+    history.forEach((h) => {
+      const v = h[key];
+      if (v == null) return;
+      const start = bucketStart(h.recorded_at, mode);
+      const b = buckets.get(start.getTime());
+      if (!b) buckets.set(start.getTime(), { start, first: v, last: v });
+      else b.last = v;
+    });
+      const list = [...buckets.values()];
+  if (!list.length) return [];
+
+  const next = (d) => {
+    const n = new Date(d);
+    if (mode === "day") n.setDate(n.getDate() + 1);
+    else if (mode === "week") n.setDate(n.getDate() + 7);
+    else n.setMonth(n.getMonth() + 1);
+    return n;
+  };
+
+  const out = [];
+  let prev = list[0].first;
+  const end = bucketStart(new Date(), mode);
+  for (let cur = list[0].start; cur <= end; cur = next(cur)) {
+    const b = buckets.get(cur.getTime());
+    let gain = 0;
+    if (b) {
+      gain = Math.max(0, b.last - prev); // max(0) : évite un gain négatif si une stat est remise à zéro
+      prev = b.last;
+    }
+    out.push({ start: new Date(cur), gain });
+  }
+  return out;
+}
 
   async function renderChart(uuid) {
-    const canvas = document.getElementById("evo-chart");
-    const emptyMsg = document.getElementById("evo-empty");
-    if (!canvas) return;
-    if (chartInstance) { chartInstance.destroy(); chartInstance = null; }
+  const canvas = document.getElementById("evo-chart");
+  const emptyMsg = document.getElementById("evo-empty");
+  if (!canvas) return;
+  if (chartInstance) { chartInstance.destroy(); chartInstance = null; }
 
-    const fullHistory = await fetchHistory(uuid, chartStatKey);
+  const key = chartStatKey;
+  const fullHistory = await fetchHistory(uuid, key);
+  if (key !== chartStatKey || !document.getElementById("evo-chart")) return; // réponse périmée
+
+  const isGain = chartMode !== "cumul";
+  const cat = window.statByKey(key);
+  const longDate = { day: "2-digit", month: "2-digit", year: "numeric" };
+  const shortFmt =
+    chartPeriod === "year" || chartPeriod === "all"
+      ? { day: "2-digit", month: "2-digit", year: "2-digit" }
+      : { day: "2-digit", month: "2-digit" };
+
+  let labels, values, titles, minPoints;
+
+  if (!isGain) {
     const history = filterHistoryByPeriod(fullHistory, chartPeriod);
+    labels = history.map((h) => new Date(h.recorded_at).toLocaleDateString("fr-FR", shortFmt));
+    values = history.map((h) => h[key]);
+    titles = history.map((h) => window.fmt.dateTime(h.recorded_at));
+    minPoints = 2;
+  } else {
+    // On calcule les gains sur tout l'historique (pour avoir la valeur de départ),
+    // puis on filtre sur la période choisie.
+    const days = { week: 7, month: 30, year: 365 }[chartPeriod];
+    const cutoff = chartPeriod === "all" ? 0 : Date.now() - days * 86400000;
+    const gains = computeGains(fullHistory, key, chartMode).filter((g) => g.start.getTime() >= cutoff);
 
-    if (history.length < 2) {
-      canvas.parentElement.classList.add("hidden");
-      if (emptyMsg) emptyMsg.classList.remove("hidden");
-      return;
-    }
-    canvas.parentElement.classList.remove("hidden");
-    if (emptyMsg) emptyMsg.classList.add("hidden");
-
-    const cat = window.statByKey(chartStatKey);
-
-    const labelFormat =
-      chartPeriod === "year" || chartPeriod === "all"
-        ? { day: "2-digit", month: "2-digit", year: "2-digit" }
-        : { day: "2-digit", month: "2-digit" };
-
-    const T = window.THEME;
-    chartInstance = new Chart(canvas.getContext("2d"), {
-      type: "line",
-      data: {
-        labels: history.map((h) => new Date(h.recorded_at).toLocaleDateString("fr-FR", labelFormat)),
-        datasets: [
-          {
-            label: cat.label,
-            data: history.map((h) => h[chartStatKey]),
-            borderColor: T.ink,
-            borderWidth: 1.5,
-            backgroundColor: T.fillSoft,
-            fill: true,
-            tension: 0.3,
-            pointRadius: 0,
-            pointHoverRadius: 4,
-            pointHoverBackgroundColor: T.ink,
-            pointHoverBorderColor: "#09090B",
-            pointHoverBorderWidth: 2,
-          },
-        ],
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        interaction: { mode: "index", intersect: false },
-        plugins: {
-          legend: { display: false },
-          tooltip: {
-            bodyColor: T.ink,
-            callbacks: {
-              title: (items) => window.fmt.dateTime(history[items[0].dataIndex].recorded_at),
-              label: (item) => `${cat.label} : ${window.fmt.statValue(chartStatKey, item.parsed.y)}`,
-            },
-          },
-        },
-        scales: {
-          x: window.axisOpts(),
-          y: {
-            ...window.axisOpts(),
-            ticks: {
-              ...window.axisOpts().ticks,
-              callback: (value) => window.fmt.statValue(chartStatKey, value),
-            },
-          },
-        },
-      },
-    });
+    labels = gains.map((g) =>
+      chartMode === "month"
+        ? g.start.toLocaleDateString("fr-FR", { month: "short", year: "2-digit" })
+        : g.start.toLocaleDateString("fr-FR", shortFmt)
+    );
+    values = gains.map((g) => g.gain);
+    titles = gains.map((g) =>
+      chartMode === "day"
+        ? g.start.toLocaleDateString("fr-FR", longDate)
+        : chartMode === "week"
+        ? `Semaine du ${g.start.toLocaleDateString("fr-FR", longDate)}`
+        : g.start.toLocaleDateString("fr-FR", { month: "long", year: "numeric" })
+    );
+    minPoints = 1;
   }
+
+  if (values.length < minPoints) {
+    canvas.parentElement.classList.add("hidden");
+    if (emptyMsg) emptyMsg.classList.remove("hidden");
+    return;
+  }
+  canvas.parentElement.classList.remove("hidden");
+  if (emptyMsg) emptyMsg.classList.add("hidden");
+
+  const T = window.THEME;
+  const dataset = isGain
+    ? {
+        label: `${cat.label} (gain)`,
+        data: values,
+        backgroundColor: T.fillMid,
+        borderColor: T.ink,
+        borderWidth: 1,
+        borderRadius: 3,
+        maxBarThickness: 28,
+      }
+    : {
+        label: cat.label,
+        data: values,
+        borderColor: T.ink,
+        borderWidth: 1.5,
+        backgroundColor: T.fillSoft,
+        fill: true,
+        tension: 0.3,
+        pointRadius: 0,
+        pointHoverRadius: 4,
+        pointHoverBackgroundColor: T.ink,
+        pointHoverBorderColor: "#09090B",
+        pointHoverBorderWidth: 2,
+      };
+
+  chartInstance = new Chart(canvas.getContext("2d"), {
+    type: isGain ? "bar" : "line",
+    data: { labels, datasets: [dataset] },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: "index", intersect: false },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          bodyColor: T.ink,
+          callbacks: {
+            title: (items) => titles[items[0].dataIndex],
+            label: (item) =>
+              isGain
+                ? `${cat.label} : +${window.fmt.statValue(key, item.parsed.y)}`
+                : `${cat.label} : ${window.fmt.statValue(key, item.parsed.y)}`,
+          },
+        },
+      },
+      scales: {
+        x: window.axisOpts(),
+        y: {
+          ...window.axisOpts(),
+          beginAtZero: isGain,
+          ticks: {
+            ...window.axisOpts().ticks,
+            callback: (value) => window.fmt.statValue(key, value),
+          },
+        },
+      },
+    },
+  });
+}
 
   function renderProfileRadar(uuid, allStats) {
     const canvas = document.getElementById("profil-radar");
@@ -706,7 +815,7 @@ window.PageProfil = (() => {
     if (radarInstance) radarInstance.destroy();
 
     const { chartLabels, chartPlayerData, chartCompareData, rows } = computeRadarData(uuid, allStats, radarMode);
-    const compareLabel = radarMode === "record" ? "Record du serveur" : "Moyenne du serveur";
+    const compareLabel = radarMode === "record" ? "Record du serveur" : radarMode === "median" ? "Médiane du serveur" : "Moyenne du serveur";
 
     const T = window.THEME;
     radarInstance = new Chart(canvas.getContext("2d"), {
@@ -960,7 +1069,6 @@ window.PageProfil = (() => {
         window.$$("#chart-cat-nav .chip-btn").forEach((b) => b.classList.toggle("active", b === btn));
         renderChart(p.uuid);
       });
-
       document.getElementById("chart-period-nav").addEventListener("click", (e) => {
         const btn = e.target.closest("button[data-period]");
         if (!btn) return;
@@ -968,6 +1076,14 @@ window.PageProfil = (() => {
         window.$$("#chart-period-nav .chip-btn").forEach((b) => b.classList.toggle("active", b === btn));
         renderChart(p.uuid);
       });
+
+      document.getElementById("chart-mode-nav").addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-cmode]");
+      if (!btn) return;
+      chartMode = btn.dataset.cmode;
+      window.$$("#chart-mode-nav .chip-btn").forEach((b) => b.classList.toggle("active", b === btn));
+      renderChart(p.uuid);
+    });
 
       document.getElementById("radar-mode-nav").addEventListener("click", (e) => {
         const btn = e.target.closest("button[data-mode]");
