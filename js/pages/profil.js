@@ -14,11 +14,11 @@ window.PageProfil = (() => {
   ];
   let chartMode = "cumul"; // "cumul" | "day" | "week" | "month"
   const CHART_MODES = [
-    { key: "cumul", label: "Cumul" },
-    { key: "day", label: "Par jour" },
-    { key: "week", label: "Par semaine" },
-    { key: "month", label: "Par mois" },
-  ];
+  { key: "cumul", label: "Cumul" },
+  { key: "day", label: "Par jour", html: `<span class="sm:hidden">Jour</span><span class="hidden sm:inline">Par jour</span>` },
+  { key: "week", label: "Par semaine", html: `<span class="sm:hidden">Sem.</span><span class="hidden sm:inline">Par semaine</span>` },
+  { key: "month", label: "Par mois", html: `<span class="sm:hidden">Mois</span><span class="hidden sm:inline">Par mois</span>` },
+];
   let chartInstance = null;
   let radarInstance = null;
   let radarMode = "avg"; // "avg" | "median" | "record"
@@ -547,8 +547,8 @@ function computeRadarData(uuid, allStats, mode) {
         ${window.ui.panel({
           title: "Évolution",
           desc: "Historique de la statistique choisie.",
-          cls: "lg:col-span-2",
-          action: `<div class="flex flex-wrap items-center gap-2">
+          cls: "lg:col-span-2 evo-panel",
+          action: `<div class="flex flex-col items-start sm:flex-row sm:items-center gap-2 min-w-0">
             ${window.ui.segmented(CHART_MODES, chartMode, "cmode", "chart-mode-nav")}
             ${periodChipsHTML()}
           </div>`,
@@ -566,6 +566,7 @@ function computeRadarData(uuid, allStats, mode) {
 
         ${window.ui.panel({
           title: "Profil vs serveur",
+          
           desc: "Six statistiques clés. 100 % = record du serveur.",
           action: window.ui.segmented([{ key: "avg", label: "Moyenne" }, { key: "median", label: "Médiane" }, { key: "record", label: "Record" }], radarMode, "mode", "radar-mode-nav"),
           body: `<div style="height:300px"><canvas id="profil-radar"></canvas></div>`,

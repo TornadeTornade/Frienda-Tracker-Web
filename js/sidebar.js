@@ -74,7 +74,7 @@ function renderSidebar() {
 
 function updateSidebarActive() {
   const current = (location.hash || "#classement").split("?")[0];
-  window.$$("#sidebar-nav a.nav-item[href^='#']").forEach((a) => {
+  window.$$("#sidebar-nav a.nav-item[href^='#'], #bottom-nav a.bn-item").forEach((a) => {
     const on = a.getAttribute("href") === current;
     a.classList.toggle("active", on);
     if (on) a.setAttribute("aria-current", "page");
@@ -116,6 +116,34 @@ function setupMenu() {
   overlay.addEventListener("click", close);
   document.getElementById("sidebar-nav").addEventListener("click", (e) => { if (e.target.closest("a")) close(); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
+
+    // ---------- Barre de navigation du bas (mobile) ----------
+  const BOTTOM_ITEMS = [
+    { hash: "#classement", label: "Classements" },
+    { hash: "#profil", label: "Profils" },
+    { hash: "#stats", label: "Stats" },
+    { hash: "#live", label: "Live" },
+  ];
+  const allItems = window.SIDEBAR_GROUPS.flatMap((g) => g.items);
+  const bar = document.createElement("nav");
+  bar.id = "bottom-nav";
+  bar.setAttribute("aria-label", "Navigation principale");
+  bar.innerHTML =
+    BOTTOM_ITEMS.map((b) => {
+      const item = allItems.find((i) => i.hash === b.hash);
+      return `<a href="${b.hash}" class="bn-item">${window.icon(item?.icon ?? "circle", 20)}<span>${b.label}</span></a>`;
+    }).join("") +
+    `<button type="button" id="bn-more" class="bn-item">${window.icon("menu", 20)}<span>Plus</span></button>`;
+  document.body.appendChild(bar);
+  document.getElementById("bn-more").addEventListener("click", open);
+
+  const syncBottomNav = () => {
+    const mobile = document.getElementById("mobile-menu-btn").offsetParent !== null;
+    document.body.classList.toggle("has-bottom-nav", mobile);
+  };
+  syncBottomNav();
+  window.addEventListener("resize", syncBottomNav);
+  updateSidebarActive();
 
   let collapsed = false;
   try { collapsed = localStorage.getItem(SB_KEY) === "1"; } catch { /* noop */ }
