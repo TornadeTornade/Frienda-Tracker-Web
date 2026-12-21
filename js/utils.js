@@ -20,6 +20,10 @@ window.STAT_CATEGORIES = [
   { key: "diamond_ores_mined", label: "Diamants minés", short: "Diamants", icon: "gem", format: "int" },
   { key: "ancient_debris_mined", label: "Débris antiques minés", short: "Débris", icon: "box", format: "int" },
   { key: "xp_level", label: "Niveau XP", short: "Niveau", icon: "star", format: "int" },
+  { key: "chat_messages", label: "Messages envoyés", short: "Messages", icon: "message-square", format: "int" },
+  { key: "commands_used", label: "Commandes utilisées", short: "Commandes", icon: "terminal", format: "int" },
+  { key: "streak_current", label: "Série de connexion", short: "Série", icon: "flame", format: "days" },
+  { key: "streak_best", label: "Meilleure série", short: "Record série", icon: "trophy", format: "days" },
 ];
 
 window.statByKey = (key) => window.STAT_CATEGORIES.find((s) => s.key === key);
@@ -46,6 +50,9 @@ window.fmt = {
     meters = meters ?? 0;
     if (meters >= 1000) return `${(meters / 1000).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} km`;
     return `${Math.round(meters)} m`;
+  },
+  days(n) {
+    return `${Math.round(n ?? 0).toLocaleString("fr-FR")} j`;
   },
   statValue(key, value) {
     const cat = window.statByKey(key);

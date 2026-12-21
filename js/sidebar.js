@@ -15,6 +15,7 @@ window.SIDEBAR_GROUPS = [
       { hash: "#stats", label: "Statistiques", icon: "chart-column" },
       { hash: "#market", label: "Marché", icon: "store" },
       { hash: "#live", label: "Live", icon: "radio" },
+      { hash: "#chat", label: "Chat IG", icon: "message-square" },
     ],
   },
 ];
@@ -34,7 +35,7 @@ function renderSidebar() {
   window.SIDEBAR_GROUPS.forEach((group) => {
     nav.appendChild(window.el("p", { class: "nav-group" }, group.label));
     const list = window.el("div", { class: "space-y-0.5" });
-    group.items.forEach((p) => {
+    group.items.filter((p) => !(p.hash === "#chat" && window.isChatTabVisible?.() === false)).forEach((p) => {
       list.appendChild(
         window.el("a", { href: p.hash, class: "nav-item", title: p.label, html: `<span class="nav-ic">${window.icon(p.icon, 17)}</span><span class="sb-label">${p.label}</span>` })
       );

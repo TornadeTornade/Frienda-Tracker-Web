@@ -121,6 +121,7 @@ window.PageProfil = (() => {
       .limit(1)
       .maybeSingle();
     if (error) throw error;
+    if (data) await window.attachChatStats(data);
     return data;
   }
 
@@ -128,11 +129,14 @@ window.PageProfil = (() => {
     if (allStatsCache) return allStatsCache;
     const { data, error } = await window.sb.from("player_stats").select("*");
     if (error) throw error;
-    allStatsCache = data ?? [];
+    allStatsCache = await window.attachChatStats(data ?? []);
     return allStatsCache;
   }
 
   async function fetchHistory(uuid, statKey) {
+    // Messages / commandes : l'historique vient de la table chat_messages, pas de player_stats_history.
+    if (window.CHAT_KEYS.includes(statKey)) return window.fetchChatHistory(uuid, statKey);
+        if (window.STREAK_KEYS.includes(statKey)) return []; // pas d'historique pour les séries
     // Tri décroissant + limite, puis on repasse en ordre chronologique : ça
     // garde les 500 relevés les PLUS RÉCENTS (utile pour "Tout"), plutôt que
     // les 500 plus anciens qu'un simple tri croissant + limite renverrait.
@@ -513,6 +517,7 @@ function computeRadarData(uuid, allStats, mode) {
                   <span class="w-1.5 h-1.5 rounded-full ${online ? "bg-green live-dot" : "bg-dim"}"></span>${online ? "En ligne" : "Hors ligne"}
                 </span>
                 ${window.ui.badge(`Niveau XP ${xpLevelText}`, "", "star")}
+                ${window.streakBadgeHTML(p)}
                 ${window.ui.badge(`Membre depuis le ${memberSince}`, "", "calendar")}
                 ${lastSeenBadge}
               </div>

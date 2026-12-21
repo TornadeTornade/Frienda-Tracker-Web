@@ -29,6 +29,7 @@ window.PageServerStats = (() => {
     { id: "sec-pouls", label: "Pouls" },
     { id: "sec-joueurs", label: "Joueurs" },
     { id: "sec-combat", label: "Combat" },
+    { id: "sec-tchat", label: "Tchat" },
     { id: "sec-records", label: "Records" },
     { id: "sec-profil", label: "Profil" },
   ];
@@ -60,7 +61,7 @@ window.PageServerStats = (() => {
   async function fetchPlayers() {
     const { data, error } = await window.sb.from("player_stats").select("*");
     if (error) throw error;
-    return data ?? [];
+    return window.attachChatStats(data ?? []);
   }
 
   async function fetchFirstSeen(sinceIso, untilIso) {
@@ -228,7 +229,7 @@ window.PageServerStats = (() => {
   // juste sous le hero, pas la peine de le répéter une 2e fois en tuile.
   function recordCategories(players) {
     return window.visibleStats("serverStats").filter(
-      (c) => !["distance_meters"].includes(c.key)
+      (c) => !["distance_meters", "streak_current", "streak_best"].includes(c.key)
     ).map((c) => ({ cat: c, total: players.reduce((sum, p) => sum + (p[c.key] ?? 0), 0) }));
   }
 
@@ -313,6 +314,57 @@ window.PageServerStats = (() => {
       else buckets["> 30 jours"]++;
     });
     return buckets;
+  }
+
+  // ---------------------------------------------------------------
+  // Tchat : messages / commandes sur la période
+  // ---------------------------------------------------------------
+  const chatSectionOn = () => window.isChatSectionVisible?.() !== false;
+  const chatCommandsOn = () => window.isStatVisible("commands_used", "serverStats");
+  const visibleSections = () => SECTIONS.filter((s) => s.id !== "sec-tchat" || chatSectionOn());
+
+  const localDayKey = (iso) => {
+    const d = new Date(iso);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  };
+
+  function chatPerDay(rows) {
+    const byDay = {};
+    rows.forEach((r) => {
+      const k = localDayKey(r.created_at);
+      if (!byDay[k]) byDay[k] = { chat: 0, command: 0 };
+      byDay[k][r.type === "command" ? "command" : "chat"]++;
+    });
+    const labels = Object.keys(byDay).sort();
+    return { labels, chat: labels.map((l) => byDay[l].chat), command: labels.map((l) => byDay[l].command) };
+  }
+
+  function chatHours(rows) {
+    const counts = Array(24).fill(0);
+    rows.filter((r) => r.type !== "command").forEach((r) => counts[new Date(r.created_at).getHours()]++);
+    return counts;
+  }
+
+  function topChatters(rows, n = 6) {
+    const byUuid = {};
+    rows.filter((r) => r.type !== "command").forEach((r) => {
+      if (!byUuid[r.uuid]) byUuid[r.uuid] = { uuid: r.uuid, username: r.username, count: 0 };
+      byUuid[r.uuid].count++;
+      byUuid[r.uuid].username = r.username;
+    });
+    return Object.values(byUuid).sort((a, b) => b.count - a.count).slice(0, n);
+  }
+
+  function chatTopListHTML(top) {
+    if (!top.length) return window.ui.empty("Aucun message sur cette période.", "message-square");
+    const max = top[0].count;
+    return `<div class="divide-rows -my-1">` + top.map((t, i) => `
+      <div class="flex items-center gap-3 py-2.5">
+        ${window.ui.rankBadge(i)}
+        <p class="text-sm font-medium w-24 sm:w-36 truncate">${window.esc(t.username)}</p>
+        <div class="bar-track flex-1"><div class="bar-fill ${i === 0 ? "" : "soft"}" style="width:${Math.max(4, (t.count / max) * 100).toFixed(0)}%"></div></div>
+        <p class="font-mono text-sm font-semibold w-14 text-right">${window.fmt.int(t.count)}</p>
+      </div>`).join("") + `</div>`;
   }
 
   // Jour du serveur = ancienneté depuis la toute première connexion jamais
@@ -476,6 +528,52 @@ window.PageServerStats = (() => {
     });
   }
 
+  function buildChatDaysChart(rows) {
+    const canvas = document.getElementById("chart-chat-days");
+    if (!canvas) return;
+    const { labels, chat, command } = chatPerDay(chatCommandsOn() ? rows : rows.filter((r) => r.type !== "command"));
+    if (renderEmptyIfNeeded(canvas, labels.length < 1, "Aucun message sur cette période.")) return;
+    const ax = intAxis();
+    charts.chatDays = new Chart(canvas.getContext("2d"), {
+      type: "bar",
+      data: {
+        labels: labels.map((l) => `${l.slice(8, 10)}/${l.slice(5, 7)}`),
+        datasets: [
+          { label: "Messages", data: chat, backgroundColor: T.ink, borderRadius: 3 },
+          ...(chatCommandsOn() ? [{ label: "Commandes", data: command, backgroundColor: BAR, borderRadius: 3 }] : []),
+        ],
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        interaction: { mode: "index", intersect: false },
+        plugins: { legend: { position: "bottom" } },
+        scales: { x: { ...window.axisOpts(), stacked: true }, y: { ...ax, stacked: true } },
+      },
+    });
+  }
+
+  function buildChatHoursChart(rows) {
+    const canvas = document.getElementById("chart-chat-hours");
+    if (!canvas) return;
+    if (renderEmptyIfNeeded(canvas, rows.filter((r) => r.type !== "command").length === 0, "Aucun message sur cette période.")) return;
+    const counts = chatHours(rows);
+    charts.chatHours = new Chart(canvas.getContext("2d"), {
+      type: "bar",
+      data: {
+        labels: counts.map((_, h) => `${h}h`),
+        datasets: [{ data: counts, backgroundColor: highlightMax(counts), hoverBackgroundColor: T.ink, borderRadius: 3 }],
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false }, tooltip: { callbacks: { label: (ctx) => `${ctx.parsed.y} message(s)` } } },
+        scales: {
+          x: { ...window.axisOpts(), grid: { display: false }, ticks: { ...window.axisOpts().ticks, maxRotation: 0, autoSkip: true, maxTicksLimit: 12 } },
+          y: intAxis(),
+        },
+      },
+    });
+  }
+
   // Ici la couleur porte une information : récent (vert), tiède (neutre), parti (rouge).
   function buildRetentionChart(lastSeenRows) {
     const canvas = document.getElementById("chart-retention");
@@ -574,7 +672,7 @@ window.PageServerStats = (() => {
   // Sous-navigation collante (onglets) + scrollspy
   // ---------------------------------------------------------------
   function subNavHTML() {
-    const links = SECTIONS.map(
+    const links = visibleSections().map(
       (s) => `<a href="#${s.id}" data-section="${s.id}" class="subnav-link">${s.label}</a>`
     ).join("");
     return `<nav id="stats-subnav" class="subnav" aria-label="Sections de la page">${links}</nav>`;
@@ -601,7 +699,7 @@ window.PageServerStats = (() => {
       },
       { rootMargin: "-120px 0px -70% 0px", threshold: 0 }
     );
-    SECTIONS.forEach((s) => {
+    visibleSections().forEach((s) => {
       const el = document.getElementById(s.id);
       if (el) sectionObserver.observe(el);
     });
@@ -620,13 +718,15 @@ window.PageServerStats = (() => {
       const prevRange = previousPeriodRange(activePeriod);
       const hasPrev = !!prevRange;
 
-      const [players, sessions, firstSeenRows, lastSeenRows, prevSessions, prevFirstSeenRows] = await Promise.all([
+      const [players, sessions, firstSeenRows, lastSeenRows, prevSessions, prevFirstSeenRows, chatRows, prevChatRows] = await Promise.all([
         fetchPlayers(),
         fetchSessions(sinceIso),
         fetchFirstSeen(sinceIso),
         fetchLastSeen(),
         hasPrev ? fetchSessions(prevRange.sinceIso, prevRange.untilIso) : Promise.resolve([]),
         hasPrev ? fetchFirstSeen(prevRange.sinceIso, prevRange.untilIso) : Promise.resolve([]),
+        chatSectionOn() ? window.fetchChatRows(sinceIso).catch(() => []) : Promise.resolve([]),
+        chatSectionOn() && hasPrev ? window.fetchChatRows(prevRange.sinceIso, prevRange.untilIso).catch(() => []) : Promise.resolve([]),
       ]);
 
       const totalPlayers = players.length;
@@ -649,6 +749,13 @@ window.PageServerStats = (() => {
       const { groupByMonth } = newPlayersPerBucket(firstSeenRows, sinceIso);
       const { globalRatio, top } = kdData(players);
       const records = recordCategories(players);
+
+      const chatMsgs = chatRows.filter((r) => r.type !== "command");
+      const chatCmds = chatRows.length - chatMsgs.length;
+      const prevChatMsgs = prevChatRows.filter((r) => r.type !== "command").length;
+      const prevChatCmds = prevChatRows.length - prevChatMsgs;
+      const chatTop = topChatters(chatRows);
+      const chatters = new Set(chatMsgs.map((r) => r.uuid)).size;
 
       contentWrap.innerHTML = `
         <!-- Repères "depuis toujours" : ne dépendent jamais du sélecteur de période. -->
@@ -723,6 +830,21 @@ window.PageServerStats = (() => {
           </div>
         </section>
 
+        ${!chatSectionOn() ? "" : `<section id="sec-tchat" class="mb-12 scroll-mt-32">
+          ${sectionHeader("Tchat", "period", "Messages et commandes envoyés en jeu sur la période choisie.")}
+          <div class="grid grid-cols-2 ${chatCommandsOn() ? "lg:grid-cols-4" : "lg:grid-cols-3"} gap-3 sm:gap-4 mb-4">
+            ${window.ui.kpi({ label: "Messages", value: window.fmt.int(chatMsgs.length), sub: trendSub(deltaPct(chatMsgs.length, prevChatMsgs, hasPrev)), icon: "message-square" })}
+            ${chatCommandsOn() ? window.ui.kpi({ label: "Commandes", value: window.fmt.int(chatCmds), sub: trendSub(deltaPct(chatCmds, prevChatCmds, hasPrev)), icon: "terminal" }) : ""}
+            ${window.ui.kpi({ label: "Joueurs au tchat", value: window.fmt.int(chatters), icon: "users" })}
+            ${window.ui.kpi({ label: "Plus bavard", value: chatTop[0] ? window.esc(chatTop[0].username) : "–", sub: chatTop[0] ? `${window.fmt.int(chatTop[0].count)} message(s)` : "", icon: "crown" })}
+          </div>
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4">
+            ${chartCard("chart-chat-days", "Messages par jour", chatCommandsOn() ? "Messages et commandes envoyés chaque jour." : "Messages envoyés chaque jour.", 240)}
+            ${chartCard("chart-chat-hours", "Messages par heure", "À quelle heure ça parle. Le pic ressort en blanc.", 240)}
+          </div>
+          ${window.ui.panel({ title: "Plus bavards sur la période", desc: "Top 6 par nombre de messages (commandes exclues).", body: chatTopListHTML(chatTop) })}
+        </section>`}
+
         <section id="sec-records" class="mb-12 scroll-mt-32">
           ${sectionHeader("Records cumulés", "alltime", "Somme de la statistique sur tous les joueurs suivis, depuis toujours.")}
           <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
@@ -764,6 +886,8 @@ window.PageServerStats = (() => {
       buildNewPlayersChart(firstSeenRows, sinceIso);
       buildSessionHistogram(sessions);
       buildRetentionChart(lastSeenRows);
+      buildChatDaysChart(chatRows);
+      buildChatHoursChart(chatRows);
       buildRadar(players);
     } catch (e) {
       console.error(e);

@@ -8,7 +8,7 @@ window.PageClassement = (() => {
   async function fetchPlayers() {
     const { data, error } = await window.sb.from("player_stats").select("*");
     if (error) throw error;
-    return data ?? [];
+    return window.attachChatStats(data ?? []);
   }
 
   const sum = (key) => players.reduce((s, p) => s + (p[key] ?? 0), 0);

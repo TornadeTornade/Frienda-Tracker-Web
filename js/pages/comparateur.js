@@ -19,6 +19,7 @@ window.PageComparateur = (() => {
     if (!uuids.length) return [];
     const { data, error } = await window.sb.from("player_stats").select("*").in("uuid", uuids);
     if (error) throw error;
+    await window.attachChatStats(data);
     // conserver l'ordre de sélection
     return uuids.map((u) => data.find((d) => d.uuid === u)).filter(Boolean);
   }
@@ -27,6 +28,7 @@ window.PageComparateur = (() => {
     if (globalMax) return globalMax;
     const { data, error } = await window.sb.from("player_stats").select("*");
     if (error) throw error;
+    await window.attachChatStats(data);
     globalMax = {};
     window.visibleStats("comparateur").forEach((c) => {
       globalMax[c.key] = Math.max(1, ...(data ?? []).map((p) => p[c.key] ?? 0));

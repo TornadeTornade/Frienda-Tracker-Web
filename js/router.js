@@ -6,6 +6,7 @@ window.ROUTES = {
   "#stats": () => window.PageServerStats.render(),
   "#live": () => window.PageLiveFeed.render(),
   "#market": () => window.PageMarket.render(),
+  "#chat": () => window.PageChat.render(),
 };
 
 function currentCleanup() {
@@ -22,8 +23,9 @@ function route() {
   const token = ++routeToken;
   const fullHash = location.hash || "#classement";
   const routeKey = fullHash.split("?")[0]; // ← ignore la query string pour le matching
-  const known = !!window.ROUTES[routeKey];
-  const handler = window.ROUTES[routeKey] || window.ROUTES["#classement"];
+  const hiddenTab = routeKey === "#chat" && window.isChatTabVisible?.() === false;
+  const known = !!window.ROUTES[routeKey] && !hiddenTab;
+  const handler = known ? window.ROUTES[routeKey] : window.ROUTES["#classement"];
   const title = window.PAGE_TITLES[known ? routeKey : "#classement"];
   document.getElementById("page-title").textContent = title;
   document.title = `${title} – Frienda Tracker`;
