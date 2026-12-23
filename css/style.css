@@ -368,3 +368,12 @@ body.has-bottom-nav { padding-bottom: calc(58px + env(safe-area-inset-bottom, 0p
   background: none; border: 0;
 }
 #bottom-nav .bn-item.active { color: #FAFAFA; }
+
+/* ============ Mode application (écran d'accueil) ============ */
+#sidebar { padding-bottom: env(safe-area-inset-bottom, 0px); height: 100dvh; }
+body.has-bottom-nav #toast { bottom: calc(70px + env(safe-area-inset-bottom, 0px)); left: 1rem; right: 1rem; }
+@media (display-mode: standalone) {
+  body { overscroll-behavior-y: contain; -webkit-tap-highlight-color: transparent; }
+  #sidebar, #bottom-nav, #topbar { -webkit-user-select: none; user-select: none; }
+  body { padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
+}
