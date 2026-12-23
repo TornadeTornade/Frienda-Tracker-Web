@@ -32,6 +32,7 @@
 ### Marché
 - Bouton œil sur les conteneurs : inventaire de 27 emplacements, avec le nom de l’objet au survol ou au toucher.
 - La recherche porte aussi sur le contenu des conteneurs.
+- Toutes les images des objets se chargent désormais, grâce au dossier `assets`.
 - Icônes pré-rendues dans `assets/items/`, avec les textures Minecraft 1.21.11 en secours.
 
 ### Réglages et nettoyage
