@@ -1,0 +1,55 @@
+/* Interface mobile (< 768px). Retirer la ligne dans index.html pour revenir à l'ancienne. */
+@media (max-width: 767px) {
+  /* En-tête : grand titre, moins de bordures */
+  #topbar { height: 56px; background: rgba(9,9,11,.92); border-bottom-color: transparent; gap: .5rem; }
+  #topbar #page-title { font-size: 21px; font-weight: 700; letter-spacing: -.02em; }
+  /* gardé dans la page : sidebar.js s'en sert pour détecter le mobile */
+  #topbar #mobile-menu-btn { width: 0; height: 0; padding: 0; margin: 0 -.5rem 0 0; overflow: hidden; visibility: hidden; }
+  #topbar .badge { height: 34px; border: 0; background: var(--surface2); }
+  #topbar #copy-ip-btn { height: 34px; border-radius: 999px; }
+  #page-root { padding: .5rem .75rem 1.5rem; }
+
+  /* Barre du bas flottante */
+  body.has-bottom-nav { padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
+  body.has-bottom-nav #bottom-nav {
+    left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    padding: 6px; gap: 2px; border: 1px solid var(--border2); border-radius: 22px;
+    background: rgba(24,24,27,.94); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  }
+  body.has-bottom-nav #bottom-nav .bn-item { height: 52px; border-radius: 16px; font-weight: 500; min-width: 0; }
+  body.has-bottom-nav #bottom-nav .bn-item.active { background: var(--ink); color: var(--bg); }
+
+  /* « Plus » : le menu latéral devient un panneau qui monte du bas */
+  aside#sidebar {
+    top: auto; right: 0; width: 100%; height: auto; max-height: 82dvh;
+    border: 1px solid var(--border2); border-bottom: 0; border-radius: 24px 24px 0 0;
+    background: var(--surface); transform: translateY(0) !important; transition: transform .25s ease, visibility .25s;
+  }
+  aside#sidebar.-translate-x-full { transform: translateY(100%) !important; visibility: hidden; }
+  aside#sidebar > div:first-child { border-bottom: 0; }
+  #sidebar #sidebar-nav { padding: 0 1rem 1.25rem; }
+  #sidebar-nav .space-y-0\.5 { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px; }
+  #sidebar-nav .space-y-0\.5 > * { margin: 0 !important; }
+  #sidebar-nav .nav-item { height: 56px; padding: 0 .875rem; border-radius: 14px; background: var(--surface2); font-size: 14px; }
+  #sidebar-nav .nav-item.active { background: var(--ink); color: var(--bg); }
+  #sidebar-nav .nav-ext { display: none; }
+
+  /* Cartes et indicateurs */
+  #page-root .card { border-radius: 16px; }
+  #page-root .card-head { padding-left: 1rem; padding-right: 1rem; }
+  #page-root .card-body:not(.flush) { padding: 1rem; }
+  #page-root .kpi-value { font-size: 23px; }
+
+  /* Zones tactiles et filtres qui défilent au doigt */
+  #page-root .chip-btn { height: 38px; border-radius: 999px; font-size: 13px; flex-shrink: 0; }
+  #page-root .seg { max-width: 100%; overflow-x: auto; border-radius: 999px; scrollbar-width: none; }
+  #page-root .seg::-webkit-scrollbar { display: none; }
+  #page-root .btn, #page-root .btn-outline { height: 40px; border-radius: 12px; }
+  #page-root .field { height: 44px; border-radius: 12px; font-size: 16px; } /* 16px : pas de zoom sur iPhone */
+  #page-root .subnav { margin-left: -.75rem; margin-right: -.75rem; padding: 0 .75rem; scrollbar-width: none; }
+
+  /* Tableaux et lignes */
+  #page-root .card:has(> .card-body .tbl) > .card-body { overflow-x: auto; }
+  #page-root .tbl th, #page-root .tbl td { padding-left: .75rem; padding-right: .75rem; }
+  #page-root .player-row { min-height: 56px; }
+}
