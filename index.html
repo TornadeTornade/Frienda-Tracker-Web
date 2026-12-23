@@ -2,10 +2,16 @@
 <html lang="fr" class="dark">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <meta name="color-scheme" content="dark" />
 <meta name="theme-color" content="#09090B" />
 <title>Frienda Tracker</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Frienda">
 <link rel="icon" type="image/png" href="frienda_tacker_logo.jpg">
 <meta name="description" content="Statistiques en direct des joueurs du serveur Minecraft Frienda." />
 
@@ -51,6 +57,7 @@
      via import() directement dans js/pages/profil.js — pas besoin de balise <script> ici. -->
 
 <link rel="stylesheet" href="css/style.css" />
+<link rel="stylesheet" href="css/mobile.css" />
 </head>
 <body class="bg-bg text-ink font-sans antialiased">
 
@@ -116,6 +123,8 @@
 <script src="js/streaks.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/sidebar.js"></script>
+<script src="js/swipe.js"></script>
+<script src="js/changelog.js"></script>
 <script src="js/pages/classement.js"></script>
 <script src="js/pages/comparateur.js"></script>
 <script src="js/pages/podium.js"></script>
@@ -126,5 +135,10 @@
 <script src="js/pages/chat.js"></script>
 <script src="js/router.js"></script>
 <script src="js/statsVisibility.js"></script>
+<script>
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(console.warn));
+  }
+</script>
 </body>
 </html>
