@@ -32,6 +32,7 @@
   #sidebar-nav .space-y-0\.5 > * { margin: 0 !important; }
   #sidebar-nav .nav-item { height: 56px; padding: 0 .875rem; border-radius: 14px; background: var(--surface2); font-size: 14px; }
   #sidebar-nav .nav-item.active { background: var(--ink); color: var(--bg); }
+  #sidebar-nav .nav-item.active .nav-ic { color: var(--bg); }
   #sidebar-nav .nav-ext { display: none; }
 
   /* Cartes et indicateurs */
