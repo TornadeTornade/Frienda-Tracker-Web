@@ -13,6 +13,9 @@
 ### Nouveautés
 - Numéro de version cliquable qui ouvre ce changelog.
 
+### En jeu
+- Les commandes `/site` et `/link` donnent le lien du tracker.
+
 ## 3.2.0 – Tchat, séries et contenu des shulkers
 
 ### Chat IG (nouvelle page)
