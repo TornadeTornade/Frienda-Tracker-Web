@@ -33,7 +33,7 @@ window.STATS_VISIBILITY = {
 window.CHAT_VISIBILITY = {
   // L'onglet « Chat IG » (sidebar, menu mobile et page).
   // false = l'onglet disparaît et l'adresse #chat renvoie au Classement.
-  tab: true,
+  tab: false,
 
   // Les COMMANDES dans l'onglet « Chat IG » (liste, filtre « Commandes », compteur).
   // false = seuls les messages du tchat sont affichés (les commandes ne sont plus chargées).
