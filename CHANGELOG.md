@@ -1,6 +1,9 @@
 # Changelog – Frienda Tracker (site web)
 ## 3.3.0 – Application et nouvelle interface mobile
 
+### Chat IG
+- L’onglet Chat IG, pour préserver la confidentialité des conversations entre joueurs.
+
 ### Application
 - Le site s’installe sur l’écran d’accueil et s’ouvre en plein écran.
 
